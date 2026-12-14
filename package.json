@@ -22,8 +22,10 @@
     "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js -d src/infrastructure/database/data-source.ts",
     "migration:generate": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:generate -d src/infrastructure/database/data-source.ts",
     "migration:run": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run -d src/infrastructure/database/data-source.ts",
-    "migration:revert": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:revert -d src/infrastructure/database/data-source.ts"
+    "migration:revert": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:revert -d src/infrastructure/database/data-source.ts",
+    "prepare": "husky"
   },
+
   "dependencies": {
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.1",
@@ -57,7 +59,9 @@
     "@types/node": "^24.0.0",
     "@types/passport-jwt": "^4.0.2",
     "@types/supertest": "^7.2.1",
+    "husky": "^9.1.7",
     "jest": "^30.0.0",
+    "lint-staged": "^17.7.0",
     "oxlint": "^1.58.0",
     "oxlint-tsgolint": "^7.0.2001",
     "prettier": "^3.4.2",
@@ -68,5 +72,15 @@
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^6.0.2"
+  },
+  "lint-staged": {
+    "src/**/*.ts": [
+      "oxlint --type-aware",
+      "prettier --write"
+    ],
+    "test/**/*.ts": [
+      "oxlint --type-aware",
+      "prettier --write"
+    ]
   }
 }
