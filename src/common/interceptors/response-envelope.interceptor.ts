@@ -18,6 +18,10 @@ interface EnvelopeRequest {
   startTimeMs?: number;
 }
 
+interface EnvelopeResponse {
+  statusCode?: number;
+}
+
 function isPaginatedResult<T>(value: unknown): value is PaginatedResult<T> {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -43,7 +47,9 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor<
       return next.handle();
     }
 
-    const request = context.switchToHttp().getRequest<EnvelopeRequest>();
+    const http = context.switchToHttp();
+    const request = http.getRequest<EnvelopeRequest>();
+    const response = http.getResponse<EnvelopeResponse>();
 
     return next.handle().pipe(
       map((payload): ApiSuccessEnvelope<unknown> => {
@@ -56,11 +62,13 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor<
         const paginated = isPaginatedResult(payload);
         const data = paginated ? payload.items : (payload ?? null);
         const pagination = paginated ? payload.pagination : undefined;
+        const statusCode = response.statusCode ?? 200;
 
         return {
           success: true,
           data,
           meta: {
+            statusCode: statusCode,
             timestamp: new Date(now).toISOString(),
             version: 'v1',
             ...(pagination ? { pagination } : {}),

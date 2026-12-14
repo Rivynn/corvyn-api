@@ -13,6 +13,7 @@ import {
   ApiErrorDetail,
   ApiErrorEnvelope,
 } from '../contracts/api-response.type';
+import { DomainException } from '../errors/domain.exception';
 
 interface ExceptionRequest {
   method?: string;
@@ -51,7 +52,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       message: 'Terjadi kesalahan internal pada server',
     };
 
-    if (exception instanceof ZodError) {
+    if (exception instanceof DomainException) {
+      statusCode = exception.statusCode;
+      errorBody = {
+        code: exception.code,
+        message: exception.message,
+        ...(exception.details ? { details: exception.details } : {}),
+      };
+    } else if (exception instanceof ZodError) {
       statusCode = HttpStatus.BAD_REQUEST;
       const details: ApiErrorDetail[] = exception.issues.map((issue) => ({
         path: issue.path.join('.') || undefined,
@@ -106,6 +114,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       success: false,
       error: errorBody,
       meta: {
+        statusCode,
         timestamp: new Date(now).toISOString(),
         version: 'v1',
       },

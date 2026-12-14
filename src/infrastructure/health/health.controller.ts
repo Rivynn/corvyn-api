@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
-import { ApiEnvelopeResponse } from '@common/decorators/api-standar-responses.decorator';
+import { ApiEnvelopeResponse } from '@common/decorators/api-standard-responses.decorator';
 import { Public } from '@common/decorators/public.decorator';
 import { SWAGGER_TAGS } from '@config/swagger.config';
 

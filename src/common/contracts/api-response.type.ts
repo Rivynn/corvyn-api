@@ -8,6 +8,7 @@ export interface PaginationMeta {
 }
 
 export interface ResponseMeta {
+  statusCode: number;
   timestamp: string;
   version: string;
   pagination?: PaginationMeta;
@@ -62,6 +63,9 @@ export class SwaggerPaginationMetaDto implements PaginationMeta {
 }
 
 export class SwaggerResponseMetaDto implements ResponseMeta {
+  @ApiProperty({ example: 200 })
+  statusCode!: number;
+
   @ApiProperty({ example: '2026-12-14T10:22:00.000Z' })
   timestamp!: string;
 

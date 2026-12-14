@@ -20,6 +20,7 @@ export const SWAGGER_TAGS = {
   HEALTH: 'Health',
   AUTH: 'Auth',
   USERS: 'Users',
+  RBAC: 'RBAC',
   NAVIGATION: 'Navigation & RBAC',
   CATALOG: 'Catalog',
   ORDERS: 'Orders',
@@ -169,6 +170,10 @@ export function setupSwagger(
     .addTag(SWAGGER_TAGS.REALTIME, 'Server-Sent Events (SSE) live stream')
     .addTag(SWAGGER_TAGS.AUTH, 'Autentikasi & manajemen sesi (tahap lanjutan)')
     .addTag(SWAGGER_TAGS.USERS, 'Manajemen akun internal (tahap lanjutan)')
+    .addTag(
+      SWAGGER_TAGS.RBAC,
+      'Manajemen role dinamis, metadata UI & permission',
+    )
     .addTag(
       SWAGGER_TAGS.NAVIGATION,
       'Menu dinamis & policy akses (tahap lanjutan)',
