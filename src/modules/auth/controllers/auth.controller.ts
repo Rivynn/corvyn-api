@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -33,6 +34,7 @@ import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
 import authConfig from '@config/auth.config';
 import { SWAGGER_SECURITY, SWAGGER_TAGS } from '@config/swagger.config';
 import * as tokenCookieAdapter_1 from '@infrastructure/adapters/token-cookie.adapter';
+import { AccountSessionService } from '@modules/auth/services/account-session.service';
 import * as authSchema from '../dto/auth.schema';
 import { CredentialAuthService } from '../services/credential-auth.service';
 import { GoogleAuthService } from '../services/google-auth.service';
@@ -72,6 +74,7 @@ export class AuthController {
     private readonly passwordManagementService: PasswordManagementService,
     private readonly loginAuditService: LoginAuditService,
     private readonly tokenCookieAdapter: tokenCookieAdapter_1.TokenCookieAdapter,
+    private readonly accountSessionService: AccountSessionService,
     @Inject(authConfig.KEY)
     private readonly authCfg: config.ConfigType<typeof authConfig>,
   ) {}
@@ -233,11 +236,13 @@ export class AuthController {
     @Req() req: express.Request & { cookies?: Record<string, string> },
     @Res({ passthrough: true }) res: tokenCookieAdapter_1.CookieResponse,
   ): Promise<AuthSessionTokens> {
+    const meta = extractClientMeta(req);
     const cookieToken = req.cookies?.[this.authCfg.refreshCookieName];
     const tokenToRotate = body.refreshToken || cookieToken || '';
     const session = await this.tokenSessionService.rotateRefreshToken(
       tokenToRotate,
       body.clientType,
+      meta,
     );
     this.attachRefreshCookie(res, session);
     return session;
@@ -391,5 +396,116 @@ export class AuthController {
       status,
       method,
     });
+  }
+
+  @Get('me')
+  @ApiBearerAuth(SWAGGER_SECURITY.BEARER_JWT)
+  @ApiOperation({
+    summary: 'Ambil profil, role, permission, dan status kelengkapan user aktif',
+  })
+  @ApiOkResponse({ description: 'Data akun aktif berhasil dimuat' })
+  async me(@CurrentActor() actor: actorType.ActiveActor) {
+    return this.accountSessionService.getCurrentAccount(actor);
+  }
+
+  @Post('complete-profile')
+  @ApiBearerAuth(SWAGGER_SECURITY.BEARER_JWT)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Lengkapi data wajib akun (nomor HP, dan opsional username/nama lengkap) terutama setelah login Google',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['phoneNumber'],
+      properties: {
+        phoneNumber: { type: 'string', example: '081234567890' },
+        username: { type: 'string', example: 'budi.santoso' },
+        fullName: { type: 'string', example: 'Budi Santoso' },
+      },
+    },
+  })
+  @ApiOkResponse({ description: 'Data profil wajib berhasil dilengkapi' })
+  async completeProfile(
+    @CurrentActor() actor: actorType.ActiveActor,
+    @Body(new ZodValidationPipe(authSchema.CompleteProfileSchema))
+    body: authSchema.CompleteProfileInput,
+  ) {
+    return this.accountSessionService.completeProfile(actor, body);
+  }
+
+  @Get('sessions')
+  @ApiBearerAuth(SWAGGER_SECURITY.BEARER_JWT)
+  @ApiOperation({
+    summary:
+      'Lihat daftar perangkat/sesi aktif (Web & Mobile/Android) beserta detail pemilik akun & perangkatnya',
+  })
+  @ApiQuery({
+    name: 'userId',
+    required: false,
+    type: String,
+    description: 'Filter sesi milik userId tertentu (khusus owner/admin)',
+  })
+  @ApiQuery({
+    name: 'all',
+    required: false,
+    type: Boolean,
+    description: 'Tampilkan semua sesi aktif lintas user (khusus owner/admin)',
+  })
+  @ApiOkResponse({ description: 'Daftar sesi aktif berhasil dimuat' })
+  async listSessions(
+    @CurrentActor() actor: actorType.ActiveActor,
+    @Query('userId') userId?: string,
+    @Query('all') all?: string,
+  ) {
+    return this.tokenSessionService.listActiveSessions(actor, {
+      userId: userId?.trim() || undefined,
+      all: all === 'true',
+    });
+  }
+
+  @Post('logout-all')
+  @ApiBearerAuth(SWAGGER_SECURITY.BEARER_JWT)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Revoke semua refresh token aktif di semua perangkat dan hapus cookie web',
+  })
+  @ApiOkResponse({ description: 'Semua sesi perangkat berhasil dicabut' })
+  async logoutAll(
+    @CurrentActor() actor: actorType.ActiveActor,
+    @Res({ passthrough: true }) res: tokenCookieAdapter_1.CookieResponse,
+  ) {
+    const result = await this.tokenSessionService.revokeAllUserSessions(
+      actor.userId,
+    );
+    this.tokenCookieAdapter.clearRefreshToken(res);
+    return {
+      loggedOutAll: true,
+      ...result,
+    };
+  }
+
+  @Delete('sessions/:sessionId')
+  @ApiBearerAuth(SWAGGER_SECURITY.BEARER_JWT)
+  @ApiOperation({
+    summary: 'Cabut sesi spesifik per perangkat berdasarkan sessionId',
+  })
+  @ApiOkResponse({ description: 'Sesi perangkat berhasil dicabut' })
+  async revokeSession(
+    @CurrentActor() actor: actorType.ActiveActor,
+    @Param(new ZodValidationPipe(authSchema.SessionIdParamSchema))
+    params: authSchema.SessionIdParamInput,
+    @Res({ passthrough: true }) res: tokenCookieAdapter_1.CookieResponse,
+  ) {
+    const result = await this.tokenSessionService.revokeSpecificSession(
+      actor,
+      params.sessionId,
+    );
+    if (actor.sessionId && actor.sessionId === params.sessionId) {
+      this.tokenCookieAdapter.clearRefreshToken(res);
+    }
+    return result;
   }
 }

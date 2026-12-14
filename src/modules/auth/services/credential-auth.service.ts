@@ -2,8 +2,10 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import * as config from '@nestjs/config';
 import { DomainException } from '@common/errors/domain.exception';
 import { ERROR_CODES } from '@common/errors/error-codes';
+import { parseDeviceLabel } from '@common/utils/device.util';
 import { hashPassword, verifyPassword } from '@common/utils/hash.util';
 import authConfig from '@config/auth.config';
+import { NotificationAutomationService } from '@modules/notifications/services/notification-automation.service';
 import { RoleEntity } from '@modules/rbac/entities/role.entity';
 import { RolesRepository } from '@modules/rbac/repositories/roles.repository';
 import { UsersRepository } from '@modules/users/repositories/users.repository';
@@ -30,6 +32,7 @@ export class CredentialAuthService {
     private readonly tokenSessionService: TokenSessionService,
     private readonly loginAuditService: LoginAuditService,
     private readonly passwordManagementService: PasswordManagementService,
+    private readonly notificationAutomation: NotificationAutomationService,
     @Inject(authConfig.KEY)
     private readonly authCfg: config.ConfigType<typeof authConfig>,
   ) {}
@@ -86,7 +89,11 @@ export class CredentialAuthService {
       meta,
     );
 
-    return this.tokenSessionService.issueSession(createdUser, input.clientType);
+    return this.tokenSessionService.issueSession(
+      createdUser,
+      input.clientType,
+      meta,
+    );
   }
 
   async loginManual(
@@ -153,7 +160,19 @@ export class CredentialAuthService {
     }
 
     await this.recordSuccessLogin(user.id, user.email, input, meta);
-    return this.tokenSessionService.issueSession(user, input.clientType);
+
+    void this.notificationAutomation
+      .notifyUserLogin({
+        userId: user.id,
+        deviceName: parseDeviceLabel(meta.userAgent, input.clientType),
+        ipAddress: meta.ipAddress ?? null,
+        method: 'manual',
+      })
+      .catch(() => {
+        // Jangan gagalkan alur login jika pengiriman notifikasi bermasalah
+      });
+
+    return this.tokenSessionService.issueSession(user, input.clientType, meta);
   }
 
   private async resolvePublicDefaultRole(): Promise<RoleEntity> {

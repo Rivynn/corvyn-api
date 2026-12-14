@@ -1,4 +1,3 @@
-// src/modules/rbac/repositories/menu-items.repository.ts
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -20,7 +19,7 @@ export class MenuItemsRepository extends BaseTypeormRepository<MenuItemEntity> {
   ): Promise<MenuItemEntity[]> {
     return this.repository.find({
       where: panelKey ? { isActive: true, panelKey } : { isActive: true },
-      order: { panelKey: 'ASC', sortOrder: 'ASC' },
+      order: { panelKey: 'ASC', sortOrder: 'ASC', createdAt: 'ASC' },
     });
   }
 }

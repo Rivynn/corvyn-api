@@ -73,3 +73,4 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 logs/
 Thumbs.db
+storage/

@@ -14,8 +14,12 @@ export class RolesRepository extends BaseTypeormRepository<RoleEntity> {
   }
 
   async findByCode(code: string): Promise<RoleEntity | null> {
+    const normalizedCode = code.toLowerCase().trim();
+    if (!normalizedCode) {
+      return null;
+    }
     return this.repository.findOne({
-      where: { code: code.toLowerCase().trim() },
+      where: { code: normalizedCode },
       relations: {
         permissions: true,
       },

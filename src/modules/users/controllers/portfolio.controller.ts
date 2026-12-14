@@ -10,6 +10,7 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -20,18 +21,26 @@ import {
 } from '@nestjs/swagger';
 import * as actorType from '@common/contracts/actor.type';
 import { CurrentActor } from '@common/decorators/current-actor.decorator';
+import { RequirePermissions } from '@common/decorators/require-permissions.decorator';
+import { PermissionsGuard } from '@common/guards/permissions.guard';
 import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
 import { SWAGGER_SECURITY, SWAGGER_TAGS } from '@config/swagger.config';
+import { PERMISSION_CODES } from '@modules/rbac/types/rbac.types';
 import * as portfolioSchema from '../dto/portfolio.schema';
 import { PortfolioService } from '../services/portfolio.service';
 
 @ApiTags(SWAGGER_TAGS.USERS)
 @ApiBearerAuth(SWAGGER_SECURITY.BEARER_JWT)
+@UseGuards(PermissionsGuard)
 @Controller('portfolio/projects')
 export class PortfolioController {
   constructor(private readonly portfolioService: PortfolioService) {}
 
   @Get()
+  @RequirePermissions(
+    PERMISSION_CODES.CMS_MANAGE,
+    PERMISSION_CODES.PANEL_MAIN_MANAGE,
+  )
   @ApiOperation({
     summary:
       'Ambil seluruh project portofolio (termasuk draft & kolaborasi tim)',
@@ -45,6 +54,10 @@ export class PortfolioController {
   }
 
   @Get(':id')
+  @RequirePermissions(
+    PERMISSION_CODES.CMS_MANAGE,
+    PERMISSION_CODES.PANEL_MAIN_MANAGE,
+  )
   @ApiOperation({ summary: 'Ambil detail project portofolio berdasarkan ID' })
   @ApiOkResponse({ description: 'Detail project ditemukan' })
   async findOne(@Param('id') id: string) {
@@ -52,6 +65,7 @@ export class PortfolioController {
   }
 
   @Post()
+  @RequirePermissions(PERMISSION_CODES.CMS_MANAGE)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary:
@@ -67,6 +81,7 @@ export class PortfolioController {
   }
 
   @Patch(':id')
+  @RequirePermissions(PERMISSION_CODES.CMS_MANAGE)
   @ApiOperation({ summary: 'Perbarui data project portofolio' })
   @ApiOkResponse({ description: 'Project portofolio berhasil diperbarui' })
   async update(
@@ -79,6 +94,7 @@ export class PortfolioController {
   }
 
   @Put(':id/members')
+  @RequirePermissions(PERMISSION_CODES.CMS_MANAGE)
   @ApiOperation({
     summary: 'Sinkronkan daftar anggota tim & peran masing-masing pada project',
   })
@@ -93,6 +109,7 @@ export class PortfolioController {
   }
 
   @Delete(':id')
+  @RequirePermissions(PERMISSION_CODES.CMS_MANAGE)
   @ApiOperation({ summary: 'Hapus project portofolio' })
   @ApiOkResponse({ description: 'Project portofolio berhasil dihapus' })
   async remove(

@@ -20,6 +20,8 @@ import { GoogleAuthService } from './services/google-auth.service';
 import { LoginAuditService } from './services/login-audit.service';
 import { PasswordManagementService } from './services/password-management.service';
 import { TokenSessionService } from './services/token-session.service';
+import { AccountSessionService } from '@modules/auth/services/account-session.service';
+import { NotificationsModule } from '@modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -32,6 +34,7 @@ import { TokenSessionService } from './services/token-session.service';
     JwtModule.register({}),
     UsersModule,
     RbacModule,
+    NotificationsModule
   ],
   controllers: [AuthController],
   providers: [
@@ -47,7 +50,8 @@ import { TokenSessionService } from './services/token-session.service';
     CredentialAuthService,
     GoogleAuthService,
     AuthService,
+    AccountSessionService
   ],
-  exports: [AuthService, TokenSessionService, LoginAuditService],
+  exports: [AuthService, TokenSessionService, LoginAuditService,AccountSessionService],
 })
 export class AuthModule {}

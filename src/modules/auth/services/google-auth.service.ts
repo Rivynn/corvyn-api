@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import * as config from '@nestjs/config';
 import { DomainException } from '@common/errors/domain.exception';
 import { ERROR_CODES } from '@common/errors/error-codes';
+import { parseDeviceLabel } from '@common/utils/device.util';
 import {
   buildUsernameBase,
   formatUsernameCandidate,
@@ -11,6 +12,7 @@ import {
   GoogleTokenAdapter,
   VerifiedGoogleProfile,
 } from '@infrastructure/adapters/google-token.adapter';
+import { NotificationAutomationService } from '@modules/notifications/services/notification-automation.service';
 import { RoleEntity } from '@modules/rbac/entities/role.entity';
 import { RolesRepository } from '@modules/rbac/repositories/roles.repository';
 import { UserEntity } from '@modules/users/entities/user.entity';
@@ -37,6 +39,7 @@ export class GoogleAuthService {
     private readonly userProfileService: UserProfileService,
     private readonly tokenSessionService: TokenSessionService,
     private readonly loginAuditService: LoginAuditService,
+    private readonly notificationAutomation: NotificationAutomationService,
     @Inject(authConfig.KEY)
     private readonly authCfg: config.ConfigType<typeof authConfig>,
   ) {}
@@ -78,9 +81,22 @@ export class GoogleAuthService {
         input,
         meta,
       );
+
+      void this.notificationAutomation
+        .notifyUserLogin({
+          userId: syncedUser.id,
+          deviceName: parseDeviceLabel(meta.userAgent, input.clientType),
+          ipAddress: meta.ipAddress ?? null,
+          method: 'google',
+        })
+        .catch(() => {
+          // Jangan gagalkan alur login jika pengiriman notifikasi bermasalah
+        });
+
       return this.tokenSessionService.issueSession(
         syncedUser,
         input.clientType,
+        meta,
       );
     }
 
@@ -140,7 +156,23 @@ export class GoogleAuthService {
       input,
       meta,
     );
-    return this.tokenSessionService.issueSession(createdUser, input.clientType);
+
+    void this.notificationAutomation
+      .notifyUserLogin({
+        userId: createdUser.id,
+        deviceName: parseDeviceLabel(meta.userAgent, input.clientType),
+        ipAddress: meta.ipAddress ?? null,
+        method: 'google',
+      })
+      .catch(() => {
+        // Jangan gagalkan alur login jika pengiriman notifikasi bermasalah
+      });
+
+    return this.tokenSessionService.issueSession(
+      createdUser,
+      input.clientType,
+      meta,
+    );
   }
 
   private async generateUniqueUsername(

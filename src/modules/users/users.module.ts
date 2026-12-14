@@ -15,6 +15,7 @@ import { UserProfilesRepository } from '@modules/users/repositories/user-profile
 import { PortfolioProjectsRepository } from '@modules/users/repositories/portfolio-projects.repository';
 import { UserProfileService } from '@modules/users/services/user-profile.service';
 import { PortfolioService } from '@modules/users/services/portfolio.service';
+import { FilesModule } from '@modules/files/files.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { PortfolioService } from '@modules/users/services/portfolio.service';
       PortfolioProjectMemberEntity,
     ]),
     RbacModule,
+    FilesModule
   ],
   controllers: [
     UsersController,

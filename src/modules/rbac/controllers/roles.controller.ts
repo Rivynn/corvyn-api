@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -18,19 +19,23 @@ import {
 } from '@nestjs/swagger';
 import * as actorType from '@common/contracts/actor.type';
 import { CurrentActor } from '@common/decorators/current-actor.decorator';
+import { RequirePermissions } from '@common/decorators/require-permissions.decorator';
+import { PermissionsGuard } from '@common/guards/permissions.guard';
 import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
 import { SWAGGER_SECURITY, SWAGGER_TAGS } from '@config/swagger.config';
 import * as rbacSchema from '../dto/rbac.schema';
 import { RolesService } from '../services/roles.service';
+import { PERMISSION_CODES } from '../types/rbac.types';
 
 @ApiTags(SWAGGER_TAGS.RBAC)
 @ApiBearerAuth(SWAGGER_SECURITY.BEARER_JWT)
-@ApiBearerAuth()
+@UseGuards(PermissionsGuard)
 @Controller('rbac')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
   @Get('permissions')
+  @RequirePermissions(PERMISSION_CODES.RBAC_READ)
   @ApiOperation({ summary: 'Ambil seluruh daftar permission yang tersedia' })
   @ApiOkResponse({ description: 'Daftar permission berhasil diambil' })
   async listPermissions() {
@@ -38,6 +43,7 @@ export class RolesController {
   }
 
   @Get('roles')
+  @RequirePermissions(PERMISSION_CODES.RBAC_READ)
   @ApiOperation({
     summary: 'Ambil seluruh role beserta metadata UI & permission',
   })
@@ -47,6 +53,7 @@ export class RolesController {
   }
 
   @Get('roles/:id')
+  @RequirePermissions(PERMISSION_CODES.RBAC_READ)
   @ApiOperation({ summary: 'Ambil detail role berdasarkan ID' })
   @ApiOkResponse({ description: 'Detail role ditemukan' })
   async getRole(@Param('id') id: string) {
@@ -54,6 +61,7 @@ export class RolesController {
   }
 
   @Post('roles')
+  @RequirePermissions(PERMISSION_CODES.ROLE_MANAGE)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary:
@@ -69,6 +77,10 @@ export class RolesController {
   }
 
   @Patch('roles/:id')
+  @RequirePermissions(
+    PERMISSION_CODES.ROLE_MANAGE,
+    PERMISSION_CODES.PERMISSION_MANAGE,
+  )
   @ApiOperation({ summary: 'Perbarui konfigurasi role dinamis & permission' })
   @ApiOkResponse({ description: 'Role berhasil diperbarui' })
   async updateRole(
@@ -81,6 +93,7 @@ export class RolesController {
   }
 
   @Delete('roles/:id')
+  @RequirePermissions(PERMISSION_CODES.ROLE_MANAGE)
   @ApiOperation({ summary: 'Hapus role non-sistem' })
   @ApiOkResponse({ description: 'Role berhasil dihapus' })
   async deleteRole(

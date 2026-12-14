@@ -1,4 +1,3 @@
-// src/modules/rbac/services/navigation.service.ts
 import { Injectable } from '@nestjs/common';
 import { ActiveActor } from '@common/contracts/actor.type';
 import { MenuItemsRepository } from '../repositories/menu-items.repository';
@@ -36,23 +35,23 @@ export class NavigationService {
     return {
       role: role
         ? {
-            code: role.code,
-            name: role.name,
-            icon: role.icon,
-            color: role.color,
-            panelKey: role.panelKey,
-            defaultRoute: role.defaultRoute,
-            canManageRoles: role.canManageRoles,
-          }
+          code: role.code,
+          name: role.name,
+          icon: role.icon,
+          color: role.color,
+          panelKey: role.panelKey,
+          defaultRoute: role.defaultRoute,
+          canManageRoles: role.canManageRoles,
+        }
         : {
-            code: actor.role,
-            name: actor.role,
-            icon: 'tabler-user',
-            color: '#059669',
-            panelKey: 'main_panel',
-            defaultRoute: '/dashboard',
-            canManageRoles: false,
-          },
+          code: actor.role,
+          name: actor.role,
+          icon: 'tabler-user',
+          color: '#059669',
+          panelKey: 'main_panel' as PanelContextKey,
+          defaultRoute: 'workspace.home',
+          canManageRoles: false,
+        },
       activePanel: requestedPanel ?? role?.panelKey ?? 'main_panel',
       permissions: Array.from(permissionCodes),
       menus: allowedMenus,

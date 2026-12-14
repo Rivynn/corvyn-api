@@ -1,4 +1,3 @@
-// src/modules/rbac/entities/role.entity.ts
 import {
   Column,
   Entity,
@@ -43,11 +42,12 @@ export class RoleEntity extends BaseEntity {
   })
   panelKey!: PanelContextKey;
 
+  /** Identifier rute default logis untuk role ini */
   @Column({
     name: 'default_route',
     type: 'varchar',
     length: 160,
-    default: '/panel/overview',
+    default: 'admin.overview',
   })
   defaultRoute!: string;
 

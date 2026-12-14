@@ -14,11 +14,14 @@ export class PermissionsRepository extends BaseTypeormRepository<PermissionEntit
   }
 
   async findByCodes(codes: string[]): Promise<PermissionEntity[]> {
-    if (codes.length === 0) {
+    const normalized = Array.from(
+      new Set(codes.map((c) => c.trim()).filter(Boolean)),
+    );
+    if (normalized.length === 0) {
       return [];
     }
     return this.repository.find({
-      where: { code: In(codes) },
+      where: { code: In(normalized) },
     });
   }
 

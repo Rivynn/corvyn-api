@@ -5,21 +5,58 @@ import { RoleEntity } from '@modules/rbac/entities/role.entity';
 import { PanelContextKey } from '@modules/rbac/types/rbac.types';
 
 const PERMISSIONS = [
+  // RBAC
+  {
+    code: 'rbac.read',
+    module: 'rbac',
+    description: 'Lihat daftar role dan permission',
+  },
   {
     code: 'rbac.role.manage',
     module: 'rbac',
-    description: 'Kelola role & metadata UI',
+    description: 'Tambah, ubah, dan hapus role',
   },
   {
     code: 'rbac.permission.manage',
     module: 'rbac',
-    description: 'Kelola permission pada role',
+    description: 'Atur permission pada role',
+  },
+
+  // App Config & Maintenance
+  {
+    code: 'app_config.read',
+    module: 'app_config',
+    description: 'Lihat konfigurasi aplikasi dan status maintenance',
   },
   {
-    code: 'panel.main.manage',
-    module: 'panel',
-    description: 'Kelola web & panel utama',
+    code: 'app_config.update',
+    module: 'app_config',
+    description: 'Ubah konfigurasi aplikasi dan mode maintenance',
   },
+
+  // CMS Landing Page (Granular CRUD)
+  {
+    code: 'cms.read',
+    module: 'cms',
+    description: 'Lihat daftar section CMS landing page',
+  },
+  {
+    code: 'cms.create',
+    module: 'cms',
+    description: 'Buat section CMS landing page baru',
+  },
+  {
+    code: 'cms.update',
+    module: 'cms',
+    description: 'Ubah konten section CMS landing page',
+  },
+  {
+    code: 'cms.delete',
+    module: 'cms',
+    description: 'Hapus section CMS tambahan',
+  },
+
+  // Workspace, Tim, Bisnis, Order, Vault, Activity
   {
     code: 'workspace.personal.manage',
     module: 'workspace',
@@ -40,7 +77,11 @@ const PERMISSIONS = [
     module: 'business',
     description: 'Kelola bisnis & katalog',
   },
-  { code: 'orders.manage', module: 'orders', description: 'Kelola order' },
+  {
+    code: 'orders.manage',
+    module: 'orders',
+    description: 'Kelola order',
+  },
   {
     code: 'orders.client.read',
     module: 'orders',
@@ -79,7 +120,7 @@ const ROLES: Array<{
     icon: 'tabler-crown',
     color: '#059669',
     panelKey: 'main_panel',
-    defaultRoute: '/panel/overview',
+    defaultRoute: 'admin.overview',
     isSingleAccount: true,
     canManageRoles: true,
     isSystem: true,
@@ -89,16 +130,21 @@ const ROLES: Array<{
     code: 'admin',
     name: 'Admin',
     description:
-      'Membantu kelola web/panel utama, bisnis, dan tim; tidak bisa ubah role/permission',
+      'CRUD penuh CMS, kelola bisnis & tim; hanya bisa lihat RBAC & App Config',
     icon: 'tabler-shield-check',
     color: '#0284c7',
     panelKey: 'main_panel',
-    defaultRoute: '/panel/web-management',
+    defaultRoute: 'admin.cms',
     isSingleAccount: false,
     canManageRoles: false,
     isSystem: true,
     permissions: [
-      'panel.main.manage',
+      'rbac.read',
+      'app_config.read',
+      'cms.read',
+      'cms.create',
+      'cms.update',
+      'cms.delete',
       'team.corvyn.read',
       'team.corvyn.manage',
       'business.manage',
@@ -114,7 +160,7 @@ const ROLES: Array<{
     icon: 'tabler-users-group',
     color: '#7c3aed',
     panelKey: 'corvyn_team',
-    defaultRoute: '/team/board',
+    defaultRoute: 'corvyn_home.board',
     isSingleAccount: false,
     canManageRoles: false,
     isSystem: false,
@@ -127,7 +173,7 @@ const ROLES: Array<{
     icon: 'tabler-package',
     color: '#d97706',
     panelKey: 'client_order',
-    defaultRoute: '/client/orders',
+    defaultRoute: 'client.orders',
     isSingleAccount: false,
     canManageRoles: false,
     isSystem: false,
@@ -146,40 +192,60 @@ const MENUS: Array<{
   sortOrder: number;
 }> = [
   {
-    key: 'main_overview',
-    label: 'Panel Utama',
+    key: 'admin_overview',
+    label: 'Ringkasan',
     panelKey: 'main_panel',
-    route: '/panel/overview',
+    route: 'admin.overview',
     icon: 'tabler-layout-dashboard',
     color: '#059669',
-    requiredPermission: 'panel.main.manage',
+    requiredPermission: 'activity.read',
     sortOrder: 1,
   },
   {
-    key: 'main_roles',
+    key: 'admin_cms',
+    label: 'CMS Landing Page',
+    panelKey: 'main_panel',
+    route: 'admin.cms',
+    icon: 'tabler-layout-grid',
+    color: '#0284c7',
+    requiredPermission: 'cms.read',
+    sortOrder: 2,
+  },
+  {
+    key: 'admin_app_config',
+    label: 'Konfigurasi Aplikasi',
+    panelKey: 'main_panel',
+    route: 'admin.app_config',
+    icon: 'tabler-settings',
+    color: '#059669',
+    requiredPermission: 'app_config.read',
+    sortOrder: 3,
+  },
+  {
+    key: 'admin_roles',
     label: 'Role & Permission',
     panelKey: 'main_panel',
-    route: '/panel/roles',
+    route: 'admin.roles',
     icon: 'tabler-key',
     color: '#059669',
-    requiredPermission: 'rbac.role.manage',
-    sortOrder: 2,
+    requiredPermission: 'rbac.read',
+    sortOrder: 4,
   },
   {
     key: 'personal_ws',
     label: 'Workspace Pribadi',
     panelKey: 'personal_workspace',
-    route: '/workspace/personal',
+    route: 'workspace.home',
     icon: 'tabler-user-check',
     color: '#10b981',
     requiredPermission: 'workspace.personal.manage',
     sortOrder: 10,
   },
   {
-    key: 'corvyn_team',
-    label: 'Tim Corvyn',
+    key: 'corvyn_home',
+    label: 'Corvyn Home',
     panelKey: 'corvyn_team',
-    route: '/team/board',
+    route: 'corvyn_home.board',
     icon: 'tabler-users-group',
     color: '#7c3aed',
     requiredPermission: 'team.corvyn.read',
@@ -189,7 +255,7 @@ const MENUS: Array<{
     key: 'business_hub',
     label: 'Pengelola Bisnis',
     panelKey: 'business_hub',
-    route: '/business/overview',
+    route: 'business.overview',
     icon: 'tabler-briefcase',
     color: '#0d9488',
     requiredPermission: 'business.manage',
@@ -199,7 +265,7 @@ const MENUS: Array<{
     key: 'client_order',
     label: 'Order Saya',
     panelKey: 'client_order',
-    route: '/client/orders',
+    route: 'client.orders',
     icon: 'tabler-shopping-bag',
     color: '#d97706',
     requiredPermission: 'orders.client.read',
@@ -231,8 +297,8 @@ export async function seedRbacAndMenus(manager: EntityManager) {
       item.permissions === '*'
         ? Array.from(permMap.values())
         : item.permissions
-            .map((code) => permMap.get(code))
-            .filter((p): p is PermissionEntity => Boolean(p));
+          .map((code) => permMap.get(code))
+          .filter((p): p is PermissionEntity => Boolean(p));
 
     let role = await roleRepo.findOne({ where: { code: item.code } });
     if (!role) {

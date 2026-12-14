@@ -43,8 +43,16 @@ export class UserEntity extends BaseEntity {
   @Column({ name: 'google_sub', type: 'varchar', length: 160, nullable: true })
   googleSub?: string | null;
 
-  @Column({ name: 'avatar_url', type: 'varchar', length: 255, nullable: true })
+  @Column({ name: 'avatar_url', type: 'varchar', length: 500, nullable: true })
   avatarUrl?: string | null;
+
+  @Column({
+    name: 'avatar_file_id',
+    type: 'varchar',
+    length: 36,
+    nullable: true,
+  })
+  avatarFileId?: string | null;
 
   @Column({
     name: 'auth_provider',

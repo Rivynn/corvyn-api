@@ -2,22 +2,27 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { JwtModule } from '@nestjs/jwt';
 import { createObserveModule } from '@nestjs/observe';
+import { ScheduleModule } from '@nestjs/schedule';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
+import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
+import { IdempotencyInterceptor } from '@common/interceptors/idempotency.interceptor';
 import { ResponseEnvelopeInterceptor } from '@common/interceptors/response-envelope.interceptor';
 import { TraceMetaInterceptor } from '@common/interceptors/trace-meta.interceptor';
+import { validateEnv } from '@config/env.schema';
+import { InfrastructureModule } from '@infrastructure/infrastructure.module';
+import { ActivityLogModule } from '@modules/activity-log/activity-log.module';
+import { AuthModule } from '@modules/auth/auth.module';
+import { FilesModule } from '@modules/files/files.module';
+import { NotificationsModule } from '@modules/notifications/notifications.module';
+import { RbacModule } from '@modules/rbac/rbac.module';
+import { UsersModule } from '@modules/users/users.module';
 import appConfig from './config/app.config';
 import authConfig from './config/auth.config';
 import databaseConfig from './config/database.config';
-import { validateEnv } from '@config/env.schema';
-import { InfrastructureModule } from '@infrastructure/infrastructure.module';
-import { IdempotencyInterceptor } from '@common/interceptors/idempotency.interceptor';
-import { ActivityLogModule } from '@modules/activity-log/activity-log.module';
-import { AuthModule } from '@modules/auth/auth.module';
-import { RbacModule } from '@modules/rbac/rbac.module';
-import { UsersModule } from '@modules/users/users.module';
-import { JwtModule } from '@nestjs/jwt';
-import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
+import { CmsModule } from '@modules/cms/cms.module';
+import { AppConfigModule } from '@modules/app-config/app-config.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -29,6 +34,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       validate: validateEnv,
     }),
     JwtModule.register({}),
+    ScheduleModule.forRoot(),
     EventEmitterModule.forRoot({
       wildcard: true,
       delimiter: '.',
@@ -41,8 +47,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     InfrastructureModule,
     ActivityLogModule,
     RbacModule,
+    FilesModule,
     UsersModule,
+    NotificationsModule,
     AuthModule,
+    CmsModule,
+    AppConfigModule
   ],
   providers: [
     {

@@ -95,6 +95,16 @@ export class UsersRepository extends BaseTypeormRepository<UserEntity> {
     return this.repository.count({ where: { roleId } });
   }
 
+  async updateAvatar(
+    userId: string,
+    payload: { avatarUrl: string | null; avatarFileId: string | null },
+  ): Promise<UserEntity> {
+    const user = await this.findByIdOrThrow(userId);
+    user.avatarUrl = payload.avatarUrl;
+    user.avatarFileId = payload.avatarFileId;
+    return this.createAndSave(user);
+  }
+
   async listWithRole(
     query: PaginationQueryInput,
   ): Promise<PaginatedResult<UserEntity>> {

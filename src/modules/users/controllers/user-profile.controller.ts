@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -7,6 +7,7 @@ import {
 } from '@nestjs/swagger';
 import * as actorType from '@common/contracts/actor.type';
 import { CurrentActor } from '@common/decorators/current-actor.decorator';
+import { ProfileAccessGuard } from '@common/guards/profile-access.guard';
 import { ZodValidationPipe } from '@common/pipes/zod-validation.pipe';
 import { SWAGGER_SECURITY, SWAGGER_TAGS } from '@config/swagger.config';
 import * as userProfileSchema from '../dto/user-profile.schema';
@@ -39,14 +40,22 @@ export class UserProfileController {
   }
 
   @Get(':userId/profile')
-  @ApiOperation({ summary: 'Ambil data diri user berdasarkan userId' })
+  @UseGuards(ProfileAccessGuard)
+  @ApiOperation({
+    summary:
+      'Ambil data diri user berdasarkan userId (hanya pemilik akun, admin, atau owner)',
+  })
   @ApiOkResponse({ description: 'Profil user berhasil diambil' })
   async getByUserId(@Param('userId') userId: string) {
     return this.profileService.getProfileByUserId(userId);
   }
 
   @Patch(':userId/profile')
-  @ApiOperation({ summary: 'Perbarui data diri user berdasarkan userId' })
+  @UseGuards(ProfileAccessGuard)
+  @ApiOperation({
+    summary:
+      'Perbarui data diri user berdasarkan userId (hanya pemilik akun, admin, atau owner)',
+  })
   @ApiOkResponse({ description: 'Profil user berhasil diperbarui' })
   async updateByUserId(
     @Param('userId') userId: string,

@@ -1,4 +1,3 @@
-// src/modules/rbac/entities/permission.entity.ts
 import { Column, Entity, Index, ManyToMany } from 'typeorm';
 import { BaseEntity } from '@infrastructure/database/base.entity';
 import type { RoleEntity } from './role.entity';

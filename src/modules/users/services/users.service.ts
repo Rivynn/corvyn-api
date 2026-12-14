@@ -3,6 +3,11 @@ import { PaginationQueryInput } from '@common/contracts/pagination.schema';
 import { DomainException } from '@common/errors/domain.exception';
 import { ERROR_CODES } from '@common/errors/error-codes';
 import { hashPassword } from '@common/utils/hash.util';
+import {
+  buildUsernameBase,
+  formatUsernameCandidate,
+} from '@common/utils/username.util';
+import { FilesService } from '@modules/files/services/files.service';
 import { RoleEntity } from '@modules/rbac/entities/role.entity';
 import { RolesRepository } from '@modules/rbac/repositories/roles.repository';
 import { CreateUserInput, UpdateUserInput } from '../dto/users.schema';
@@ -14,6 +19,7 @@ export class UsersService {
   constructor(
     private readonly usersRepo: UsersRepository,
     private readonly rolesRepo: RolesRepository,
+    private readonly filesService: FilesService,
   ) {}
 
   async listUsers(query: PaginationQueryInput) {
@@ -26,16 +32,32 @@ export class UsersService {
 
   async createUser(input: CreateUserInput): Promise<UserEntity> {
     const email = input.email.toLowerCase().trim();
-    const existing = await this.usersRepo.findByEmail(email);
-    if (existing) {
+    const existingEmail = await this.usersRepo.findByEmail(email);
+    if (existingEmail) {
       throw DomainException.conflict(`Email "${email}" sudah terdaftar`);
+    }
+
+    const rawInput = input as CreateUserInput & {
+      username?: string;
+      phoneNumber?: string | null;
+    };
+
+    const username = rawInput.username
+      ? rawInput.username.toLowerCase().trim()
+      : await this.generateUniqueUsername(input.fullName, email);
+
+    const existingUsername = await this.usersRepo.findByUsername(username);
+    if (existingUsername) {
+      throw DomainException.conflict(`Username "${username}" sudah digunakan`);
     }
 
     const role = await this.resolveAssignableRole(input.roleCode);
 
     return this.usersRepo.createAndSave({
       email,
+      username,
       fullName: input.fullName.trim(),
+      phoneNumber: rawInput.phoneNumber?.trim() ?? null,
       passwordHash: input.password ? hashPassword(input.password) : null,
       authProvider: input.password ? 'local' : 'google',
       ownerLabel: role.isSingleAccount ? (input.ownerLabel ?? null) : null,
@@ -43,6 +65,26 @@ export class UsersService {
       roleId: role.id,
       role,
     });
+  }
+
+  async updateUserAvatar(
+    userId: string,
+    newFileId: string,
+  ): Promise<UserEntity> {
+    const file = await this.filesService.getOwnedFileOrThrow(newFileId, userId);
+    const user = await this.usersRepo.findByIdOrThrow(userId);
+    const previousFileId = user.avatarFileId ?? null;
+
+    const updatedUser = await this.usersRepo.updateAvatar(userId, {
+      avatarUrl: file.url,
+      avatarFileId: file.id,
+    });
+
+    if (previousFileId && previousFileId !== file.id) {
+      await this.filesService.deleteFileIfOwned(previousFileId, userId);
+    }
+
+    return updatedUser;
   }
 
   async updateUser(
@@ -108,5 +150,21 @@ export class UsersService {
     }
 
     return role;
+  }
+
+  private async generateUniqueUsername(
+    fullName: string,
+    email: string,
+  ): Promise<string> {
+    const base = buildUsernameBase(fullName, email);
+    let candidate = formatUsernameCandidate(base, 0);
+    let attempt = 1;
+
+    while (await this.usersRepo.existsByUsername(candidate)) {
+      candidate = formatUsernameCandidate(base, attempt);
+      attempt += 1;
+    }
+
+    return candidate;
   }
 }

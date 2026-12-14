@@ -1,4 +1,3 @@
-// src/modules/rbac/entities/menu-item.entity.ts
 import { Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from '@infrastructure/database/base.entity';
 import type { PanelContextKey } from '../types/rbac.types';
@@ -21,6 +20,7 @@ export class MenuItemEntity extends BaseEntity {
   })
   panelKey!: PanelContextKey;
 
+  /** Identifier rute logis (dipetakan di frontend ke /admin/..., /workspace/[id]/..., /corvyn-home/...) */
   @Column({ name: 'route', type: 'varchar', length: 180 })
   route!: string;
 

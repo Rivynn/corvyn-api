@@ -115,3 +115,18 @@ export const ChangePasswordSchema = z.object({
 });
 
 export type ChangePasswordInput = z.infer<typeof ChangePasswordSchema>;
+
+
+export const CompleteProfileSchema = z.object({
+  phoneNumber: PhoneNumberSchema,
+  username: UsernameSchema.optional(),
+  fullName: z.string().trim().min(2, 'Nama lengkap minimal 2 karakter').max(140).optional(),
+});
+
+export type CompleteProfileInput = z.infer<typeof CompleteProfileSchema>;
+
+export const SessionIdParamSchema = z.object({
+  sessionId: z.string().uuid('Format sessionId tidak valid'),
+});
+
+export type SessionIdParamInput = z.infer<typeof SessionIdParamSchema>;
