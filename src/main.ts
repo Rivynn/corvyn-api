@@ -62,7 +62,9 @@ async function bootstrap(): Promise<void> {
     apiPrefix,
     cookieName,
     enabled: swaggerEnabled,
+    accessKey: process.env.SWAGGER_ACCESS_KEY,
     docsPath: `${apiPrefix}/docs`,
+    port,
   });
 
   // Pasang logger Pino jika sudah terdaftar di app.module.ts

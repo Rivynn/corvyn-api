@@ -29,6 +29,7 @@ export interface ApiSuccessEnvelope<T> {
 export interface ApiErrorDetail {
   path?: string;
   message: string;
+  code?: string;
 }
 
 export interface ApiErrorBody {
@@ -44,9 +45,8 @@ export interface ApiErrorEnvelope {
   trace: TraceMeta;
 }
 
-/**
- * Class model khusus dokumentasi Swagger OpenAPI
- */
+export type ApiEnvelope<T> = ApiSuccessEnvelope<T> | ApiErrorEnvelope;
+
 export class SwaggerPaginationMetaDto implements PaginationMeta {
   @ApiProperty({ example: 1 })
   page!: number;
@@ -62,7 +62,7 @@ export class SwaggerPaginationMetaDto implements PaginationMeta {
 }
 
 export class SwaggerResponseMetaDto implements ResponseMeta {
-  @ApiProperty({ example: '2026-12-14T07:28:00.000Z' })
+  @ApiProperty({ example: '2026-12-14T10:22:00.000Z' })
   timestamp!: string;
 
   @ApiProperty({ example: 'v1' })
@@ -84,11 +84,14 @@ export class SwaggerTraceMetaDto implements TraceMeta {
 }
 
 export class SwaggerErrorDetailDto implements ApiErrorDetail {
-  @ApiPropertyOptional({ example: 'clientEmail' })
+  @ApiPropertyOptional({ example: 'email' })
   path?: string;
 
   @ApiProperty({ example: 'Format email tidak valid' })
   message!: string;
+
+  @ApiPropertyOptional({ example: 'invalid_string' })
+  code?: string;
 }
 
 export class SwaggerErrorBodyDto implements ApiErrorBody {
