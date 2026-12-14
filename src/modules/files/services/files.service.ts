@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import * as config from '@nestjs/config';
-import * as crypto from 'node:crypto';
+import { createId } from '@paralleldrive/cuid2';
 import * as path from 'node:path';
 import { ActiveActor } from '@common/contracts/actor.type';
 import { DomainException } from '@common/errors/domain.exception';
@@ -20,17 +20,28 @@ import {
   UploadFileCommand,
 } from '../types/file.types';
 
-const ALLOWED_IMAGE_MIMES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-]);
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const ALLOWED_DOC_MIMES = new Set([
   ...ALLOWED_IMAGE_MIMES,
   'application/pdf',
   'text/plain',
 ]);
+
+const PURPOSE_FOLDER_MAP: Record<string, { folder: string; prefix: string }> = {
+  avatar: { folder: 'avatars', prefix: 'av' },
+  catalog: { folder: 'catalogs', prefix: 'cat' },
+  notification: { folder: 'notifications', prefix: 'ntf' },
+};
+
+type CommandWithOwnerPublicId = UploadFileCommand & {
+  ownerPublicId?: string | null;
+};
+
+type FileWithOwnerPublicId = StoredFileEntity & {
+  owner?: { publicId?: string | null } | null;
+  ownerPublicId?: string | null;
+};
 
 @Injectable()
 export class FilesService {
@@ -43,15 +54,17 @@ export class FilesService {
     @Inject(appConfig.KEY)
     private readonly appCfg: config.ConfigType<typeof appConfig>,
   ) {
-    this.apiPrefix = (this.appCfg.apiPrefix || 'api/v1').replace(/^\/+|\/+$/g, '');
+    this.apiPrefix = (this.appCfg.apiPrefix || 'api/v1').replace(
+      /^\/+|\/+$/g,
+      '',
+    );
   }
 
   buildAccessUrl(
-    file: Pick<StoredFileEntity, 'id' | 'visibility' | 'storageKey'>,
+    file: Pick<StoredFileEntity, 'id' | 'visibility' | 'publicId'>,
   ): string {
-    const cleanKey = file.storageKey.replace(/^\/+/, '');
     if (file.visibility === 'PUBLIC') {
-      return `/${this.apiPrefix}/files/public/${cleanKey}`;
+      return `/${this.apiPrefix}/files/public/${file.publicId}`;
     }
     return `/${this.apiPrefix}/files/${file.id}/content`;
   }
@@ -59,6 +72,7 @@ export class FilesService {
   toResponseDto(file: StoredFileEntity): FileResponseDto {
     return {
       id: file.id,
+      publicId: file.publicId,
       ownerId: file.ownerId,
       visibility: file.visibility,
       purpose: file.purpose ?? null,
@@ -70,14 +84,16 @@ export class FilesService {
     };
   }
 
-  async uploadFile(cmd: UploadFileCommand): Promise<FileResponseDto> {
+  async uploadFile(cmd: CommandWithOwnerPublicId): Promise<FileResponseDto> {
     this.validateFile(cmd);
 
     const ext = this.resolveExtension(cmd.originalName, cmd.mimeType);
-    const uuid = crypto.randomUUID();
+    const { folder, prefix } = this.resolvePurposeGroup(cmd.purpose);
+    const publicId = this.generateCuidId(prefix);
     const bucket = this.visibilityToBucket(cmd.visibility);
-    const storageKey =
-      cmd.purpose === 'avatar' ? `avatars/${uuid}${ext}` : `${uuid}${ext}`;
+    const ownerFolder = await this.resolveOwnerFolderFromCommand(cmd);
+
+    const storageKey = `${ownerFolder}/${folder}/${publicId}${ext}`;
 
     let ivHex: string | null = null;
     let authTagHex: string | null = null;
@@ -94,6 +110,7 @@ export class FilesService {
 
     const saved = await this.filesRepo.createAndSave({
       ownerId: cmd.ownerId,
+      publicId,
       visibility: cmd.visibility,
       purpose: cmd.purpose ?? null,
       originalName: cmd.originalName,
@@ -116,11 +133,17 @@ export class FilesService {
     return this.toResponseDto(file);
   }
 
-  async getPublicFileStream(storageKey: string): Promise<DecryptedFileStream> {
-    const normalizedKey = storageKey.replace(/^\/+/, '');
-    const file = await this.filesRepo.findByStorageKey(normalizedKey);
+  async getPublicFileByPublicId(
+    rawPublicId: string,
+  ): Promise<DecryptedFileStream> {
+    const cleanPublicId = rawPublicId.replace(/\.[^./]+$/, '').trim();
+    if (!cleanPublicId) {
+      throw DomainException.notFound('PublicFile', rawPublicId);
+    }
+
+    const file = await this.filesRepo.findByPublicId(cleanPublicId);
     if (!file || file.visibility !== 'PUBLIC') {
-      throw DomainException.notFound('PublicFile', normalizedKey);
+      throw DomainException.notFound('PublicFile', cleanPublicId);
     }
 
     const buffer = await this.storageAdapter.readBuffer(
@@ -216,6 +239,68 @@ export class FilesService {
       file.storageKey,
     );
     await this.filesRepo.deleteById(file.id);
+  }
+
+  private generateCuidId(prefix: string): string {
+    return `${prefix}_${createId()}`;
+  }
+
+  private sanitizeFolderSegment(value?: string | null): string | null {
+    if (!value || typeof value !== 'string') {
+      return null;
+    }
+    const cleaned = value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    return cleaned.length > 0 ? cleaned : null;
+  }
+
+  private async resolveOwnerFolderFromCommand(
+    cmd: CommandWithOwnerPublicId,
+  ): Promise<string> {
+    const directPublicId = this.sanitizeFolderSegment(cmd.ownerPublicId);
+    if (directPublicId) {
+      return directPublicId;
+    }
+
+    const repoWithOwnerLookup = this.filesRepo as FilesRepository & {
+      findOwnerPublicIdByOwnerId?: (ownerId: string) => Promise<string | null>;
+    };
+    if (typeof repoWithOwnerLookup.findOwnerPublicIdByOwnerId === 'function') {
+      const lookedUp = this.sanitizeFolderSegment(
+        await repoWithOwnerLookup.findOwnerPublicIdByOwnerId(cmd.ownerId),
+      );
+      if (lookedUp) {
+        return lookedUp;
+      }
+    }
+
+    return `u_${createId()}`;
+  }
+
+  private resolveOwnerFolderFromEntity(file: FileWithOwnerPublicId): string {
+    const fromRelation = this.sanitizeFolderSegment(file.owner?.publicId);
+    if (fromRelation) {
+      return fromRelation;
+    }
+
+    const fromField = this.sanitizeFolderSegment(file.ownerPublicId);
+    if (fromField) {
+      return fromField;
+    }
+
+    const firstSegment = file.storageKey.split('/')[0];
+    const cleanedSegment = this.sanitizeFolderSegment(firstSegment);
+    return cleanedSegment ?? `u_${createId()}`;
+  }
+
+  private resolvePurposeGroup(purpose?: string | null): {
+    folder: string;
+    prefix: string;
+  } {
+    const normalized = (purpose ?? '').trim().toLowerCase();
+    if (normalized && PURPOSE_FOLDER_MAP[normalized]) {
+      return PURPOSE_FOLDER_MAP[normalized];
+    }
+    return { folder: 'general', prefix: 'fl' };
   }
 
   private validateFile(cmd: UploadFileCommand): void {

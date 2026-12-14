@@ -144,9 +144,9 @@ export class AuthController {
         identifier: {
           type: 'string',
           description: 'Username atau alamat email terdaftar',
-          example: 'corvyn.owner@local.dev',
+          example: 'rayyreall',
         },
-        password: { type: 'string', example: 'CorvynOwner123!' },
+        password: { type: 'string', example: 'password123' },
         clientType: { type: 'string', enum: ['web', 'mobile'], example: 'web' },
       },
     },
@@ -401,7 +401,8 @@ export class AuthController {
   @Get('me')
   @ApiBearerAuth(SWAGGER_SECURITY.BEARER_JWT)
   @ApiOperation({
-    summary: 'Ambil profil, role, permission, dan status kelengkapan user aktif',
+    summary:
+      'Ambil profil, role, permission, dan status kelengkapan user aktif',
   })
   @ApiOkResponse({ description: 'Data akun aktif berhasil dimuat' })
   async me(@CurrentActor() actor: actorType.ActiveActor) {

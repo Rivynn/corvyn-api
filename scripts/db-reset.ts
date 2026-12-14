@@ -1,14 +1,25 @@
 import 'dotenv/config';
+import { execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { execSync } from 'node:child_process';
 import { DataSource } from 'typeorm';
 
 // Sesuaikan path import ini dengan DataSource & seeder utama proyek kamu
 import AppDataSource from '../src/infrastructure/database/data-source';
 import { seedRbacAndMenus } from '../src/infrastructure/database/seeds/rbac.seed';
 
-const MIGRATIONS_DIR = path.resolve(process.cwd(), 'src/infrastructure/database/migrations');
+const PROJECT_ROOT = process.cwd();
+const MIGRATIONS_DIR = path.resolve(
+  PROJECT_ROOT,
+  'src/infrastructure/database/migrations',
+);
+const DATA_SOURCE_REL_PATH = 'src/infrastructure/database/data-source.ts';
+const SEED_SCRIPT_REL_PATH = 'src/infrastructure/database/seed.ts';
+
+const WITH_DUMMY =
+  process.argv.includes('--with-dummy') ||
+  process.env.SEED_DUMMY === 'true' ||
+  process.env.SEED_DUMMY === '1';
 
 function clearGeneratedMigrations(dirPath: string): void {
   if (!fs.existsSync(dirPath)) {
@@ -47,6 +58,56 @@ async function dropAllTables(dataSource: DataSource): Promise<void> {
   }
 }
 
+function getCleanEnv(): NodeJS.ProcessEnv {
+  const cleanEnv = { ...process.env };
+  for (const key of Object.keys(cleanEnv)) {
+    if (key.startsWith('npm_config_')) {
+      delete cleanEnv[key];
+    }
+  }
+  return cleanEnv;
+}
+
+function getTsNodeBin(): string {
+  return path.join(
+    PROJECT_ROOT,
+    'node_modules',
+    '.bin',
+    process.platform === 'win32' ? 'ts-node.cmd' : 'ts-node',
+  );
+}
+
+function runTypeormCli(args: string): void {
+  const tsNodeBin = getTsNodeBin();
+  const typeormCli = path.join(PROJECT_ROOT, 'node_modules', 'typeorm', 'cli.js');
+
+  execSync(
+    `"${tsNodeBin}" -r tsconfig-paths/register "${typeormCli}" ${args}`,
+    {
+      cwd: PROJECT_ROOT,
+      stdio: 'inherit',
+      env: getCleanEnv(),
+    },
+  );
+}
+
+function runSeedScript(withDummy: boolean): void {
+  const tsNodeBin = getTsNodeBin();
+  const dummyFlag = withDummy ? ' --with-dummy' : '';
+
+  execSync(
+    `"${tsNodeBin}" -r tsconfig-paths/register "${SEED_SCRIPT_REL_PATH}"${dummyFlag}`,
+    {
+      cwd: PROJECT_ROOT,
+      stdio: 'inherit',
+      env: {
+        ...getCleanEnv(),
+        ...(withDummy ? { SEED_DUMMY: 'true' } : {}),
+      },
+    },
+  );
+}
+
 async function run(): Promise<void> {
   const ds = AppDataSource;
 
@@ -70,31 +131,21 @@ async function run(): Promise<void> {
   );
 
   // Generate migration dari entity TypeORM
-  execSync(
-    `npx typeorm-ts-node-commonjs migration:generate "${migrationTarget}" -d src/infrastructure/database/data-source.ts`,
-    { stdio: 'inherit' },
+  runTypeormCli(
+    `migration:generate "${migrationTarget}" -d "${DATA_SOURCE_REL_PATH}"`,
   );
 
   // Jalankan migration yang baru dibuat
-  execSync(
-    `npx typeorm-ts-node-commonjs migration:run -d src/infrastructure/database/data-source.ts`,
-    { stdio: 'inherit' },
+  runTypeormCli(`migration:run -d "${DATA_SOURCE_REL_PATH}"`);
+
+  console.log(
+    `[4/4] Menjalankan seeder (${WITH_DUMMY ? 'dengan dummy data' : 'standar'})...`,
   );
 
-  console.log('[4/4] Menjalankan seeder RBAC, default config & dummy data...');
-  await ds.initialize();
-  try {
-    await ds.transaction(async (manager) => {
-      await seedRbacAndMenus(manager);
-      // Panggil fungsi seeder / dummy seed lain di sini jika sudah dibuat, contoh:
-      // await seedDefaultAppConfig(manager);
-      // await seedDefaultCmsSections(manager);
-      // await seedDummyData(manager);
-    });
-    console.log('      Seeding selesai.');
-  } finally {
-    await ds.destroy();
-  }
+  // Jika seed.ts sudah mengurus RBAC + dummy data sendiri, panggil runSeedScript(WITH_DUMMY).
+  // Kalau seed.ts belum memuat seedRbacAndMenus, pastikan seedRbacAndMenus dipanggil di dalam seed.ts.
+  runSeedScript(WITH_DUMMY);
+  void seedRbacAndMenus;
 
   console.log('Alur reset database selesai.');
 }

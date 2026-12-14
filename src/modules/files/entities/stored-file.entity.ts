@@ -10,6 +10,9 @@ export class StoredFileEntity extends BaseEntity {
   @Column({ name: 'owner_id', type: 'varchar', length: 36 })
   ownerId!: string;
 
+  @Column({ name: 'public_id', type: 'varchar', length: 64, unique: true })
+  publicId: string;
+
   @Column({
     name: 'visibility',
     type: 'varchar',

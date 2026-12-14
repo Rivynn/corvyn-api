@@ -1,4 +1,6 @@
+import { createId } from '@paralleldrive/cuid2';
 import {
+  BeforeInsert,
   Column,
   Entity,
   Index,
@@ -15,10 +17,14 @@ import type { UserProfileEntity } from './user-profile.entity';
 export type AuthProviderType = 'local' | 'google' | 'hybrid';
 
 @Entity('users')
+@Index('uq_users_public_id', ['publicId'], { unique: true })
 @Index('uq_users_email', ['email'], { unique: true })
 @Index('uq_users_username', ['username'], { unique: true })
 @Index('idx_users_google_sub', ['googleSub'])
 export class UserEntity extends BaseEntity {
+  @Column({ name: 'public_id', type: 'varchar', length: 64 })
+  publicId!: string;
+
   @Column({ name: 'email', type: 'varchar', length: 160 })
   email!: string;
 
@@ -80,4 +86,11 @@ export class UserEntity extends BaseEntity {
 
   @OneToMany('PortfolioProjectMemberEntity', 'user')
   portfolioMemberships?: PortfolioProjectMemberEntity[];
+
+  @BeforeInsert()
+  ensurePublicId(): void {
+    if (!this.publicId) {
+      this.publicId = `usr_${createId()}`;
+    }
+  }
 }

@@ -1,8 +1,8 @@
-// src/modules/files/dto/file-response.dto.ts
 import { FileVisibility } from '../types/file.types';
 
 export interface FileResponseDto {
   id: string;
+  publicId: string;
   ownerId: string;
   visibility: FileVisibility;
   purpose: string | null;

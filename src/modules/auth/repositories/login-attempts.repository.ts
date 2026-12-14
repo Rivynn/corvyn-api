@@ -33,9 +33,11 @@ export class LoginAttemptsRepository extends BaseTypeormRepository<LoginAttemptE
     query: PaginationQueryInput,
     filter: LoginAttemptFilter = {},
   ): Promise<PaginatedResult<LoginAttemptEntity>> {
+    const normalizedEmail = filter.email?.toLowerCase().trim() || undefined;
+
     const where: FindOptionsWhere<LoginAttemptEntity> = omitUndefined({
       userId: filter.userId,
-      email: filter.email?.toLowerCase().trim(),
+      email: normalizedEmail,
       status: filter.status,
       method: filter.method,
     });

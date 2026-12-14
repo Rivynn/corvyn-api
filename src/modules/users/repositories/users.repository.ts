@@ -5,8 +5,8 @@ import {
   PaginatedResult,
   PaginationQueryInput,
 } from '@common/contracts/pagination.schema';
-import { BaseTypeormRepository } from '@infrastructure/database/base.repository';
 import { paginateQueryBuilder } from '@common/utils/query.util';
+import { BaseTypeormRepository } from '@infrastructure/database/base.repository';
 import { UserEntity } from '../entities/user.entity';
 
 @Injectable()
@@ -29,6 +29,27 @@ export class UsersRepository extends BaseTypeormRepository<UserEntity> {
     return this.createUserWithRoleQuery()
       .where('user.id = :id', { id })
       .getOne();
+  }
+
+  async findByPublicId(publicId: string): Promise<UserEntity | null> {
+    const normalized = publicId.trim();
+    if (!normalized) {
+      return null;
+    }
+
+    return this.createUserWithRoleQuery()
+      .where('user.publicId = :publicId', { publicId: normalized })
+      .getOne();
+  }
+
+  async findPublicIdByUserId(userId: string): Promise<string | null> {
+    const row = await this.repository
+      .createQueryBuilder('user')
+      .select('user.publicId', 'publicId')
+      .where('user.id = :userId', { userId })
+      .getRawOne<{ publicId: string | null }>();
+
+    return row?.publicId ?? null;
   }
 
   async findByEmail(email: string): Promise<UserEntity | null> {

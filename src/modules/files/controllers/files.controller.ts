@@ -96,6 +96,7 @@ export class FilesController {
 
     return this.filesService.uploadFile({
       ownerId: actor.userId,
+      ownerPublicId: actor.publicId ?? null,
       visibility: body.visibility,
       purpose: body.purpose ?? null,
       originalName: file.originalname || 'upload.bin',
@@ -105,25 +106,24 @@ export class FilesController {
     });
   }
 
-  @Get('public/*key')
+  @Get('public/:publicId')
   @Public()
   @SkipEnvelope()
   @ApiOperation({
-    summary: 'Ambil file publik (avatar, katalog, gambar notifikasi)',
+    summary:
+      'Ambil file publik berdasarkan publicId (avatar, katalog, gambar notifikasi)',
   })
   async getPublic(
-    @Param('key') rawKey: string | string[] | undefined,
+    @Param('publicId') rawPublicId: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const key = Array.isArray(rawKey)
-      ? rawKey.filter(Boolean).join('/')
-      : (rawKey ?? '').trim();
-
-    if (!key || key.includes('..')) {
-      throw new BadRequestException('Key file publik tidak valid');
+    const publicId = (rawPublicId ?? '').trim();
+    if (!publicId || publicId.includes('..') || publicId.includes('/')) {
+      throw new BadRequestException('publicId file publik tidak valid');
     }
 
-    const streamData = await this.filesService.getPublicFileStream(key);
+    const streamData =
+      await this.filesService.getPublicFileByPublicId(publicId);
     res.setHeader(
       'Content-Type',
       streamData.mimeType || 'application/octet-stream',

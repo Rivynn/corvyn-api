@@ -1,5 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import * as config from '@nestjs/config';
+import { createId } from '@paralleldrive/cuid2';
 import { DomainException } from '@common/errors/domain.exception';
 import { ERROR_CODES } from '@common/errors/error-codes';
 import { parseDeviceLabel } from '@common/utils/device.util';
@@ -131,6 +132,7 @@ export class GoogleAuthService {
     const normalizedPhone = input.phoneNumber.trim();
 
     const createdUser = await this.usersRepo.createAndSave({
+      publicId: `usr_${createId()}`,
       email: profile.email.toLowerCase().trim(),
       username: generatedUsername,
       fullName: resolvedFullName,
@@ -239,6 +241,9 @@ export class GoogleAuthService {
     profile: VerifiedGoogleProfile,
     phoneNumber?: string,
   ): Promise<UserEntity> {
+    if (!user.publicId) {
+      user.publicId = `usr_${createId()}`;
+    }
     user.googleSub = user.googleSub ?? profile.sub;
     user.avatarUrl = profile.avatarUrl ?? user.avatarUrl;
     if (!user.username) {

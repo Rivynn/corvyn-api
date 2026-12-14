@@ -18,6 +18,7 @@ import { UsersRepository } from '@modules/users/repositories/users.repository';
 
 interface AccessTokenPayload {
   sub: string;
+  publicId?: string | null;
   sid?: string;
   roleCode?: string;
   role?: string;
@@ -81,6 +82,7 @@ export class JwtAuthGuard implements CanActivate {
 
     request.user = {
       userId: user.id,
+      publicId: user.publicId ?? payload.publicId ?? null,
       role: user.role?.code ?? payload.roleCode ?? payload.role ?? '',
       permissions,
       sessionId: payload.sid,

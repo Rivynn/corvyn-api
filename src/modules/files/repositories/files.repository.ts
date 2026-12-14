@@ -14,6 +14,10 @@ export class FilesRepository extends BaseTypeormRepository<StoredFileEntity> {
     super(repo, 'StoredFile');
   }
 
+  async findByPublicId(publicId: string): Promise<StoredFileEntity | null> {
+    return this.repository.findOne({ where: { publicId } });
+  }
+
   async findByStorageKey(storageKey: string): Promise<StoredFileEntity | null> {
     return this.repository.findOne({ where: { storageKey } });
   }

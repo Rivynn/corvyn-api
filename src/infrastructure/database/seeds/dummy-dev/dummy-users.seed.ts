@@ -1,3 +1,5 @@
+import * as crypto from 'node:crypto';
+import { faker } from '@faker-js/faker';
 import { EntityManager } from 'typeorm';
 import { hashPassword } from '@common/utils/hash.util';
 import { RoleEntity } from '@modules/rbac/entities/role.entity';
@@ -12,7 +14,7 @@ interface DummyAccountSpec {
   password: string;
 }
 
-const DUMMY_ACCOUNTS: DummyAccountSpec[] = [
+const CORE_DUMMY_ACCOUNTS: DummyAccountSpec[] = [
   {
     email: 'admin.dev@corvyn.local',
     username: 'admin.dev',
@@ -39,18 +41,44 @@ const DUMMY_ACCOUNTS: DummyAccountSpec[] = [
   },
 ];
 
+const RANDOM_ROLE_POOL = ['client', 'team_member', 'admin'] as const;
+
+function buildFakerUserSpec(index: number): DummyAccountSpec {
+  const firstName = faker.person.firstName();
+  const lastName = faker.person.lastName();
+  const fullName = `${firstName} ${lastName}`;
+  const cleanHandle = faker.internet
+    .username({ firstName, lastName })
+    .replace(/[^a-zA-Z0-9._]/g, '_')
+    .toLowerCase();
+  const shortHash = crypto.randomBytes(2).toString('hex');
+  const seq = index + 1;
+  const digits = faker.string.numeric({ length: 9, allowLeadingZeros: false });
+
+  return {
+    email: `${cleanHandle}.${seq}.${shortHash}@faker.corvyn.local`,
+    username: `${cleanHandle.slice(0, 18)}_${seq}_${shortHash}`,
+    fullName,
+    phoneNumber: `+628${digits}`,
+    roleCode: faker.helpers.arrayElement(RANDOM_ROLE_POOL),
+    password: 'DummyUser123!',
+  };
+}
+
 export async function seedDummyUsers(
   manager: EntityManager,
   roleMap: Map<string, RoleEntity>,
+  targetCount = 100,
 ): Promise<UserEntity[]> {
   const userRepo = manager.getRepository(UserEntity);
   const createdOrExisting: UserEntity[] = [];
+  const seenEmails = new Set<string>();
+  const defaultDummyPasswordHash = hashPassword('DummyUser123!');
 
-  for (const spec of DUMMY_ACCOUNTS) {
+  for (const spec of CORE_DUMMY_ACCOUNTS) {
+    if (createdOrExisting.length >= targetCount) break;
     const role = roleMap.get(spec.roleCode);
-    if (!role) {
-      continue;
-    }
+    if (!role) continue;
 
     let user = await userRepo.findOne({ where: { email: spec.email } });
     if (!user) {
@@ -67,21 +95,57 @@ export async function seedDummyUsers(
           role,
         }),
       );
-    } else {
-      let dirty = false;
-      if (!user.username) {
-        user.username = spec.username;
-        dirty = true;
-      }
-      if (!user.phoneNumber) {
-        user.phoneNumber = spec.phoneNumber;
-        dirty = true;
-      }
-      if (dirty) {
-        user = await userRepo.save(user);
-      }
     }
+
+    seenEmails.add(user.email.toLowerCase());
     createdOrExisting.push(user);
+  }
+
+  const batchToSave: UserEntity[] = [];
+  let attempt = 0;
+  const maxAttempts = targetCount * 5;
+
+  while (
+    createdOrExisting.length + batchToSave.length < targetCount &&
+    attempt < maxAttempts
+  ) {
+    attempt++;
+    const spec = buildFakerUserSpec(attempt);
+    const emailKey = spec.email.toLowerCase();
+    if (seenEmails.has(emailKey)) continue;
+
+    const role =
+      roleMap.get(spec.roleCode) ??
+      roleMap.get('client') ??
+      Array.from(roleMap.values())[0];
+    if (!role) break;
+
+    const existing = await userRepo.findOne({ where: { email: spec.email } });
+    if (existing) {
+      seenEmails.add(existing.email.toLowerCase());
+      createdOrExisting.push(existing);
+      continue;
+    }
+
+    seenEmails.add(emailKey);
+    batchToSave.push(
+      userRepo.create({
+        email: spec.email,
+        username: spec.username,
+        fullName: spec.fullName,
+        phoneNumber: spec.phoneNumber,
+        passwordHash: defaultDummyPasswordHash,
+        authProvider: 'local',
+        isActive: true,
+        roleId: role.id,
+        role,
+      }),
+    );
+  }
+
+  for (let i = 0; i < batchToSave.length; i += 50) {
+    const savedChunk = await userRepo.save(batchToSave.slice(i, i + 50));
+    createdOrExisting.push(...savedChunk);
   }
 
   return createdOrExisting;

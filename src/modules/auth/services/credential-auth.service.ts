@@ -1,5 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import * as config from '@nestjs/config';
+import { createId } from '@paralleldrive/cuid2';
 import { DomainException } from '@common/errors/domain.exception';
 import { ERROR_CODES } from '@common/errors/error-codes';
 import { parseDeviceLabel } from '@common/utils/device.util';
@@ -64,6 +65,7 @@ export class CredentialAuthService {
     const passwordHash = hashPassword(input.password);
 
     const createdUser = await this.usersRepo.createAndSave({
+      publicId: `usr_${createId()}`,
       email: normalizedEmail,
       username: normalizedUsername,
       fullName: input.fullName.trim(),
